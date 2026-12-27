@@ -304,14 +304,18 @@ async function setCharacteristic(characteristic, value) {
       const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
       const thermostat = thermostatOf(top);
 
+      const started = Date.now();
       await setCharacteristic(
         thermostat.getCharacteristic(hap.Characteristic.TargetTemperature), 195);
+      assert.ok(Date.now() - started < 250, 'the write handler answers HomeKit without waiting for the device');
+      await sleep(1200);
       assert.equal(mock.state.top, 195);
       assert.equal(thermostat.getCharacteristic(hap.Characteristic.TargetTemperature).value, 195);
       assert.equal(thermostat.getCharacteristic(hap.Characteristic.CurrentTemperature).value, 195);
 
       await setCharacteristic(
         timerOf(top).getCharacteristic(hap.Characteristic.Brightness), 30);
+      await sleep(1200);
       assert.equal(mock.state.topTime, 30);
       assert.equal(timerOf(top).getCharacteristic(hap.Characteristic.Brightness).value, 30);
       assert.equal(mock.state.bottomTime, 25, 'the other drawer is untouched');
@@ -354,9 +358,10 @@ async function setCharacteristic(characteristic, value) {
     }, configPath);
     try {
       const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
-      await assert.rejects(() => setCharacteristic(
-        thermostatOf(top).getCharacteristic(hap.Characteristic.TargetTemperature), 200));
-      assert.ok(lines.length > 0, 'the plugin logged something');
+      await setCharacteristic(
+        thermostatOf(top).getCharacteristic(hap.Characteristic.TargetTemperature), 200);
+      await sleep(1500);
+      assert.ok(lines.some((line) => /could not set 200/.test(line)), 'the refusal was logged');
       for (const line of lines) {
         assert.ok(!line.toLowerCase().includes(TOKEN), `log line leaked the token: ${line}`);
       }

@@ -34,11 +34,11 @@ Create an empty repository called `homebridge-airfryer-thermostat` on GitHub fir
 
 ```
 cd ~/Downloads
-unzip -o homebridge-airfryer-thermostat-0.1.0.zip -d airfryer
+unzip -o homebridge-airfryer-thermostat-0.1.1.zip -d airfryer
 cd airfryer/homebridge-airfryer-thermostat
 git init
 git add -A
-git commit -m "Air fryer thermostats 0.1.0"
+git commit -m "Air fryer thermostats 0.1.1"
 git branch -M main
 git remote add origin https://github.com/KelixAU/homebridge-airfryer-thermostat.git
 git push -u origin main
@@ -126,6 +126,22 @@ Local UDP on port 54321, the same miIO/miot protocol `homebridge-miot` uses, wit
 | Overall status | siid 2, piid 26 |
 
 Spec: <https://miot-spec.org/miot-spec-v2/instance?type=urn:miot-spec-v2:device:air-fryer:0000A0A4:xiaomi-jl12:1:0000D043>
+
+## If the fryer does not answer
+
+The fryer can come back on a different address after a router restart or a DHCP shuffle. The plugin notices a run of failed polls and broadcasts the miIO hello packet, matching the reply by device id, so it keeps working even when the address in the config is stale. When that happens it logs the address it found:
+
+```
+[Air Fryer] found at 192.168.4.44, not 192.168.4.29. Using it until the next restart; update the ip in the config and give the fryer a fixed address in the router.
+```
+
+To see exactly what the network is doing, run this on the Homebridge machine:
+
+```
+node /var/lib/homebridge/node_modules/homebridge-airfryer-thermostat/scripts/diagnose.js
+```
+
+It prints the address from the config, whether that address answers a hello, which miIO devices answer a broadcast, and whether an authenticated read works. It never prints the token.
 
 ## Troubleshooting
 
