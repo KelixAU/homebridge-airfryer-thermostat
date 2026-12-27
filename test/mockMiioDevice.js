@@ -18,12 +18,15 @@ class MockFryer {
       bottom: 200,
       topTime: 15,
       bottomTime: 25,
+      topLeft: 0,
+      bottomLeft: 0,
       main: 1,
       topStatus: 1,
       bottomStatus: 1,
       ...state,
     };
     this.requests = [];
+    this.actions = [];
     this.failWrites = null;
     this.silent = false;
     this.silentAfterHandshake = false;
@@ -93,6 +96,12 @@ class MockFryer {
     if (siid === 7 && piid === 4) {
       return this.state.bottomTime;
     }
+    if (siid === 6 && piid === 5) {
+      return this.state.topLeft;
+    }
+    if (siid === 7 && piid === 5) {
+      return this.state.bottomLeft;
+    }
     if (siid === 2 && piid === 26) {
       return this.state.main;
     }
@@ -116,6 +125,26 @@ class MockFryer {
           value: this._value(param.siid, param.piid),
         })),
       };
+    }
+
+    if (request.method === 'action') {
+      const param = request.params[0] || {};
+      this.actions.push(param);
+      if (param.siid === 6 || param.siid === 7) {
+        const top = param.siid === 6;
+        const key = top ? 'topStatus' : 'bottomStatus';
+        const timeKey = top ? 'topTime' : 'bottomTime';
+        const leftKey = top ? 'topLeft' : 'bottomLeft';
+        if (param.aiid === 1) {
+          this.state[key] = 3;
+          this.state[leftKey] = this.state[timeKey];
+        } else if (param.aiid === 2) {
+          this.state[key] = 1;
+          this.state[leftKey] = 0;
+        }
+        return { result: [{ did: String(this.did), siid: param.siid, aiid: param.aiid, code: 0 }] };
+      }
+      return { error: { code: -1, message: 'invalid action' } };
     }
 
     if (request.method === 'set_properties') {

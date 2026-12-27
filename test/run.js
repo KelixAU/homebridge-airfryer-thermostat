@@ -293,7 +293,7 @@ async function setCharacteristic(characteristic, value) {
     const { platform, api } = await startPlatform({
       platform: 'AirFryerThermostat',
       name: 'Air Fryer Thermostats',
-      fryers: [{ ip: ADDRESS, port: PORT }],
+      fryers: [{ ip: ADDRESS, port: PORT, startControl: 'switch' }],
     }, configPath);
     try {
       const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
@@ -313,7 +313,7 @@ async function setCharacteristic(characteristic, value) {
     const { platform, api, lines } = await startPlatform({
       platform: 'AirFryerThermostat',
       name: 'Air Fryer Thermostats',
-      fryers: [{ ip: ADDRESS, port: PORT }],
+      fryers: [{ ip: ADDRESS, port: PORT, startControl: 'switch' }],
     }, configPath);
     try {
       const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
@@ -338,7 +338,7 @@ async function setCharacteristic(characteristic, value) {
     const { platform, api } = await startPlatform({
       platform: 'AirFryerThermostat',
       name: 'Air Fryer Thermostats',
-      fryers: [{ ip: ADDRESS, port: PORT, allowWrites: true }],
+      fryers: [{ ip: ADDRESS, port: PORT, allowWrites: true, startControl: 'switch' }],
     }, configPath);
     try {
       const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
@@ -405,6 +405,122 @@ async function setCharacteristic(characteristic, value) {
       for (const line of lines) {
         assert.ok(!line.toLowerCase().includes(TOKEN), `log line leaked the token: ${line}`);
       }
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
+  await test('the start switch starts and stops one drawer', async () => {
+    const configPath = writeHomebridgeConfig([FRYER]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT, allowWrites: true, startControl: 'switch' }],
+    }, configPath);
+    try {
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      const start = top.getServiceById(hap.Service.Switch, 'start');
+      assert.ok(start, 'a start switch exists');
+      assert.equal(start.getCharacteristic(hap.Characteristic.On).value, false);
+
+      await setCharacteristic(start.getCharacteristic(hap.Characteristic.On), true);
+      await sleep(1500);
+      assert.equal(mock.state.topStatus, 3, 'the top drawer is cooking');
+      assert.equal(mock.state.bottomStatus, 1, 'the bottom drawer is untouched');
+      assert.deepEqual(
+        mock.actions.map((action) => `${action.siid}:${action.aiid}`), ['6:1']);
+      assert.equal(start.getCharacteristic(hap.Characteristic.On).value, true);
+
+      await setCharacteristic(start.getCharacteristic(hap.Characteristic.On), false);
+      await sleep(1500);
+      assert.equal(mock.state.topStatus, 1, 'the top drawer stopped');
+      assert.deepEqual(
+        mock.actions.map((action) => `${action.siid}:${action.aiid}`), ['6:1', '6:2']);
+      assert.equal(start.getCharacteristic(hap.Characteristic.On).value, false);
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
+  await test('the start switch refuses when writes are off', async () => {
+    const configPath = writeHomebridgeConfig([FRYER]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT, startControl: 'switch' }],
+    }, configPath);
+    try {
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      const start = top.getServiceById(hap.Service.Switch, 'start');
+      await assert.rejects(() => setCharacteristic(start.getCharacteristic(hap.Characteristic.On), true));
+      assert.equal(mock.actions.length, 0);
+      assert.equal(mock.state.topStatus, 1);
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
+  await test('the valve shows the time and starts and stops the drawer', async () => {
+    const configPath = writeHomebridgeConfig([FRYER]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT, allowWrites: true }],
+    }, configPath);
+    try {
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      const valve = top.getServiceById(hap.Service.Valve, 'cook');
+      assert.ok(valve, 'a valve exists');
+      assert.equal(top.getServiceById(hap.Service.Switch, 'start'), undefined, 'no separate start switch');
+      assert.equal(top.getServiceById(hap.Service.Lightbulb, 'timer'), undefined, 'no brightness slider');
+
+      assert.equal(valve.getCharacteristic(hap.Characteristic.Active).value, 0);
+      assert.equal(valve.getCharacteristic(hap.Characteristic.SetDuration).value, 900);
+
+      await setCharacteristic(valve.getCharacteristic(hap.Characteristic.SetDuration), 1800);
+      await sleep(1500);
+      assert.equal(mock.state.topTime, 30, 'thirty minutes written to the top drawer');
+      assert.equal(mock.state.bottomTime, 25, 'the other drawer is untouched');
+
+      await setCharacteristic(valve.getCharacteristic(hap.Characteristic.Active), 1);
+      await sleep(1800);
+      assert.equal(mock.state.topStatus, 3);
+      assert.deepEqual(mock.actions.map((action) => `${action.siid}:${action.aiid}`), ['6:1']);
+      assert.equal(valve.getCharacteristic(hap.Characteristic.Active).value, 1);
+      assert.equal(valve.getCharacteristic(hap.Characteristic.RemainingDuration).value, 1800);
+
+      await setCharacteristic(valve.getCharacteristic(hap.Characteristic.Active), 0);
+      await sleep(1800);
+      assert.equal(mock.state.topStatus, 1);
+      assert.deepEqual(mock.actions.map((action) => `${action.siid}:${action.aiid}`), ['6:1', '6:2']);
+      assert.equal(valve.getCharacteristic(hap.Characteristic.Active).value, 0);
+      assert.equal(valve.getCharacteristic(hap.Characteristic.RemainingDuration).value, 0);
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
+  await test('the valve refuses when writes are off', async () => {
+    const configPath = writeHomebridgeConfig([FRYER]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT }],
+    }, configPath);
+    try {
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      const valve = top.getServiceById(hap.Service.Valve, 'cook');
+      await assert.rejects(() => setCharacteristic(valve.getCharacteristic(hap.Characteristic.Active), 1));
+      assert.equal(mock.actions.length, 0);
+      assert.equal(mock.requests.filter((request) => request.method === 'set_properties').length, 0);
     } finally {
       platform.stop();
       await mock.stop();

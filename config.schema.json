@@ -81,6 +81,31 @@
               "type": "boolean",
               "default": true,
               "description": "Adds a slider inside each thermostat for the cooking time (1% = 1 minute)."
+            },
+            "showStart": {
+              "title": "Show a Start switch",
+              "type": "boolean",
+              "default": true,
+              "description": "Adds a switch per drawer that starts a cook with the settings already on the fryer, and cancels it when switched off."
+            },
+            "startControl": {
+              "title": "Cook control",
+              "type": "string",
+              "default": "valve",
+              "oneOf": [
+                {
+                  "title": "Valve (start, stop and a duration)",
+                  "enum": [
+                    "valve"
+                  ]
+                },
+                {
+                  "title": "Switch plus a time slider",
+                  "enum": [
+                    "switch"
+                  ]
+                }
+              ]
             }
           }
         }

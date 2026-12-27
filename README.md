@@ -11,13 +11,15 @@ Per basket, one accessory with two controls:
 | Control | What it does |
 | --- | --- |
 | **Thermostat** (the tile) | Shows the basket's set temperature and lets you change it. |
-| **Time** (inside the tile) | Sets the cooking time in minutes. Home has no timer control, so this is a brightness slider where **1% = 1 minute** (45% is 45 minutes). |
+| **Cook valve** (inside the tile) | One control per drawer: open it to start that drawer with the settings already on the fryer, close it to cancel. The duration is chosen in the accessory's settings, and the remaining time shows on the tile while it cooks. Apple Home only offers 5 to 60 minutes there. |
+
+The older style is still there behind `"startControl": "switch"`: a Start switch plus a brightness slider where **1% = 1 minute**.
 
 The thermostat's *current* temperature is the same as its *set* temperature, because the fryer has no live temperature sensor. When the basket is cooking the tile reads "Heating"; when it is idle it reads "Off". The thermostat never turns the fryer on or off: power stays on the existing **Power** switch from `homebridge-miot`, and the time-left sensors there are untouched.
 
 ## What it will not do
 
-- **It cannot start or stop cooking.** The only things it writes are the two set temperatures and the two set times. It never writes power, mode, the start action, or anything else, so a change from Home cannot begin a cook.
+- **Starting is a real switch.** The Start switch fires the fryer's own start action for that drawer, so a stray tap or Siri can heat it with nobody there. It is per drawer: switching the top one off cancels the top basket only. Turning a temperature or a time never starts anything.
 - **It is not a safety device.** Do not rely on it to stop anything.
 - **No live temperature.** The fryer does not report the heat inside either basket.
 
@@ -34,11 +36,11 @@ Create an empty repository called `homebridge-airfryer-thermostat` on GitHub fir
 
 ```
 cd ~/Downloads
-unzip -o homebridge-airfryer-thermostat-0.1.2.zip -d airfryer
+unzip -o homebridge-airfryer-thermostat-0.1.4.zip -d airfryer
 cd airfryer/homebridge-airfryer-thermostat
 git init
 git add -A
-git commit -m "Air fryer thermostats 0.1.2"
+git commit -m "Air fryer thermostats 0.1.4"
 git branch -M main
 git remote add origin https://github.com/KelixAU/homebridge-airfryer-thermostat.git
 git push -u origin main
@@ -105,12 +107,18 @@ If instead the fryer refuses, the log shows its error code and Home snaps back t
 | `fryers[].pollIntervalSeconds` | `30` | How often the fryer is read. |
 | `fryers[].allowWrites` | `false` | `true` lets Home change the temperatures and times. |
 | `fryers[].showTimers` | `true` | Set to `false` to leave the time row out. |
+| `fryers[].showStart` | `true` | With `startControl: "switch"`, set to `false` to leave the Start switch out. |
+| `fryers[].startControl` | `"valve"` | `"valve"` gives the cook valve per drawer; `"switch"` gives the Start switch plus the brightness time slider. |
 
 ## The timer control, and why it looks like that
 
-HomeKit has no "set a number of minutes" control. The options were a brightness slider, a valve's run duration, or a row of preset switches. The valve would imply the tap starts something, which this plugin must never do, and preset switches would add a pile of tiles. So the time is a **brightness slider: 1% = 1 minute**, shown as `Air Fryer Top time` inside the thermostat's own tile.
+HomeKit has no plain "set a number of minutes" control. The default is a **Valve** per drawer, because it is the only native control that carries a duration and a start/stop:
 
-If you would rather have the time controls as their own tiles, say so and they can be split out.
+- **Open** the valve to start that drawer, **close** it to cancel. The valve's state follows the drawer's real cooking state, so it also shows a cook that was started on the fryer.
+- **Duration** is set from the accessory's settings screen, not the tile. Apple Home's choices are fixed at 5, 10, 15 ... up to 60 minutes and it ignores anything longer an accessory declares, so shorter than 5 minutes or longer than an hour has to be set in the Xiaomi app.
+- **Remaining time** is shown on the tile while that drawer cooks.
+
+If you would rather have the plain switch and slider back, set `"startControl": "switch"`.
 
 ## How it talks to the fryer
 
@@ -123,6 +131,8 @@ Local UDP on port 54321, the same miIO/miot protocol `homebridge-miot` uses, wit
 | Top set time | siid 6, piid 4 (minutes) |
 | Bottom set time | siid 7, piid 4 (the spec says hours here, which is almost certainly a typo: it is treated as minutes) |
 | Basket status | siid 6 / 7, piid 2 |
+| Start / cancel a drawer | actions siid 6 aiid 1 (start) and aiid 2 (cancel); siid 7 for the lower drawer |
+| Time left | siid 6 / 7, piid 5 (minutes) |
 | Overall status | siid 2, piid 26 |
 
 Spec: <https://miot-spec.org/miot-spec-v2/instance?type=urn:miot-spec-v2:device:air-fryer:0000A0A4:xiaomi-jl12:1:0000D043>
