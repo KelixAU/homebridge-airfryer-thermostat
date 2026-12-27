@@ -133,7 +133,7 @@ async function setCharacteristic(characteristic, value) {
       FRYER,
       { ...FRYER, name: 'Second Fryer', ip: '127.0.0.2' },
     ]);
-    assert.throws(() => findFryerInMiotConfig(configPath, {}), /More than one device matched/);
+    assert.throws(() => findFryerInMiotConfig(configPath, {}), /Could not tell which homebridge-miot device/);
     const picked = findFryerInMiotConfig(configPath, { ip: '127.0.0.2' });
     assert.equal(picked.name, 'Second Fryer');
   });
@@ -141,6 +141,46 @@ async function setCharacteristic(characteristic, value) {
   await test('discovery says plainly when there is nothing to use', async () => {
     const configPath = writeHomebridgeConfig([]);
     assert.throws(() => findFryerInMiotConfig(configPath, {}), /No devices with an ip and token/);
+  });
+
+  await test('a configured ip overrides a stale ip in the homebridge-miot config', async () => {
+    const configPath = writeHomebridgeConfig([{ ...FRYER, ip: '127.0.0.9' }]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT }],
+    }, configPath);
+    try {
+      assert.equal(api.registered.length, 2);
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      assert.equal(thermostatOf(top).getCharacteristic(hap.Characteristic.TargetTemperature).value, 180);
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
+  await test('a config that matches nothing leaves the existing thermostats alone', async () => {
+    const configPath = writeHomebridgeConfig([
+      { ...FRYER, name: 'Fryer One', ip: '127.0.0.7' },
+      { ...FRYER, name: 'Fryer Two', ip: '127.0.0.8' },
+    ]);
+    const { lines, log } = makeLog();
+    const api = makeApi(configPath);
+    const platform = new Platform(log, {
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: '127.0.0.99' }],
+    }, api);
+    const cached = new hap.Accessory('Air Fryer Top', 'aaaaaaaa-0000-4000-8000-000000000001');
+    platform.configureAccessory(cached);
+    await platform.start();
+    await sleep(200);
+    assert.equal(api.registered.length, 0, 'nothing new registered');
+    assert.equal(api.unregistered.length, 0, 'nothing removed');
+    assert.ok(lines.some((line) => /Leaving the existing thermostats alone/.test(line)));
+    platform.stop();
   });
 
   /*----------========== PROTOCOL ==========----------*/

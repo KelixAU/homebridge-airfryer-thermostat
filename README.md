@@ -34,11 +34,11 @@ Create an empty repository called `homebridge-airfryer-thermostat` on GitHub fir
 
 ```
 cd ~/Downloads
-unzip -o homebridge-airfryer-thermostat-0.1.1.zip -d airfryer
+unzip -o homebridge-airfryer-thermostat-0.1.2.zip -d airfryer
 cd airfryer/homebridge-airfryer-thermostat
 git init
 git add -A
-git commit -m "Air fryer thermostats 0.1.1"
+git commit -m "Air fryer thermostats 0.1.2"
 git branch -M main
 git remote add origin https://github.com/KelixAU/homebridge-airfryer-thermostat.git
 git push -u origin main
@@ -96,7 +96,7 @@ If instead the fryer refuses, the log shows its error code and Home snaps back t
 | `name` | `Air Fryer Thermostats` | Platform name, shown in the log. |
 | `fryers` | one entry | One object per air fryer. |
 | `fryers[].name` | `Air Fryer` | Used in the tile names. |
-| `fryers[].ip` | from `homebridge-miot` | Only needed if you have more than one fryer. |
+| `fryers[].ip` | from `homebridge-miot` | Optional. An ip here wins over the one in `homebridge-miot`, which is useful when the fryer has moved. |
 | `fryers[].token` | from `homebridge-miot` | Only needed if you are not using `homebridge-miot`. |
 | `fryers[].topName` / `bottomName` | `Air Fryer Top` / `Air Fryer Bottom` | Tile names. |
 | `fryers[].minTemp` / `maxTemp` | `40` / `230` | The range the tile offers. Xiaomi lists 40-230°C for this model. |
@@ -129,7 +129,7 @@ Spec: <https://miot-spec.org/miot-spec-v2/instance?type=urn:miot-spec-v2:device:
 
 ## If the fryer does not answer
 
-The fryer can come back on a different address after a router restart or a DHCP shuffle. The plugin notices a run of failed polls and broadcasts the miIO hello packet, matching the reply by device id, so it keeps working even when the address in the config is stale. When that happens it logs the address it found:
+The fryer can come back on a different address after a router restart or a DHCP shuffle. The device is matched by name or model, so an `ip` in the plugin config that no longer matches `homebridge-miot` is used as the address, not treated as an error. The plugin notices a run of failed polls and broadcasts the miIO hello packet, matching the reply by device id, so it keeps working even when the address in the config is stale. When that happens it logs the address it found:
 
 ```
 [Air Fryer] found at 192.168.4.44, not 192.168.4.29. Using it until the next restart; update the ip in the config and give the fryer a fixed address in the router.
