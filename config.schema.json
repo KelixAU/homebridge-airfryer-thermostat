@@ -1,0 +1,90 @@
+{
+  "pluginAlias": "AirFryerThermostat",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Shows each basket of a Xiaomi double-stack air fryer as a HomeKit thermostat. The temperature it shows is the fryer's set temperature; the fryer has no live temperature sensor. Power stays on the existing homebridge-miot switch.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Air Fryer Thermostats",
+        "required": true
+      },
+      "fryers": {
+        "title": "Air fryers",
+        "type": "array",
+        "description": "Leave the ip and token empty to use the air fryer already configured in homebridge-miot.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Air fryer name",
+              "type": "string",
+              "default": "Air Fryer"
+            },
+            "ip": {
+              "title": "IP address",
+              "type": "string",
+              "description": "Optional. Leave empty to take it from the homebridge-miot config."
+            },
+            "token": {
+              "title": "Device token",
+              "type": "string",
+              "description": "Optional. Leave it empty to take it from the homebridge-miot config."
+            },
+            "topName": {
+              "title": "Top drawer name",
+              "type": "string",
+              "placeholder": "Air Fryer Top"
+            },
+            "bottomName": {
+              "title": "Bottom drawer name",
+              "type": "string",
+              "placeholder": "Air Fryer Bottom"
+            },
+            "minTemp": {
+              "title": "Lowest temperature (°C)",
+              "type": "number",
+              "default": 40
+            },
+            "maxTemp": {
+              "title": "Highest temperature (°C)",
+              "type": "number",
+              "default": 230
+            },
+            "step": {
+              "title": "Temperature step (°C)",
+              "type": "number",
+              "default": 5
+            },
+            "pollIntervalSeconds": {
+              "title": "Poll interval (seconds)",
+              "type": "number",
+              "default": 30
+            },
+            "allowWrites": {
+              "title": "Allow temperature changes",
+              "type": "boolean",
+              "default": false,
+              "description": "Off: the thermostats only show the set temperature. On: changing the temperature in the Home app is sent to the fryer."
+            },
+            "maxMinutes": {
+              "title": "Longest timer (minutes)",
+              "type": "number",
+              "default": 60,
+              "description": "The timer control maps 1% to 1 minute, so this is capped at 100."
+            },
+            "showTimers": {
+              "title": "Show the timer control",
+              "type": "boolean",
+              "default": true,
+              "description": "Adds a slider inside each thermostat for the cooking time (1% = 1 minute)."
+            }
+          }
+        }
+      }
+    }
+  }
+}
