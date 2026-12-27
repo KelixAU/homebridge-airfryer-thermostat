@@ -527,6 +527,30 @@ async function setCharacteristic(characteristic, value) {
     }
   });
 
+  await test('a repeated start within a second only fires once', async () => {
+    const configPath = writeHomebridgeConfig([FRYER]);
+    const mock = await new MockFryer({ token: TOKEN, port: PORT }).start();
+    const { platform, api } = await startPlatform({
+      platform: 'AirFryerThermostat',
+      name: 'Air Fryer Thermostats',
+      fryers: [{ ip: ADDRESS, port: PORT, allowWrites: true }],
+    }, configPath);
+    try {
+      const top = api.registered.find((accessory) => accessory.displayName === 'Air Fryer Top');
+      const active = top.getServiceById(hap.Service.Valve, 'cook').getCharacteristic(hap.Characteristic.Active);
+      await setCharacteristic(active, 1);
+      await setCharacteristic(active, 1);
+      await setCharacteristic(active, 1);
+      await sleep(2000);
+      assert.deepEqual(mock.actions.map((action) => `${action.siid}:${action.aiid}`), ['6:1'],
+        'one start action, not three');
+      assert.equal(mock.state.topStatus, 3);
+    } finally {
+      platform.stop();
+      await mock.stop();
+    }
+  });
+
   const failed = results.filter((result) => !result.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);
   // Sockets and intervals in the harness can outlive the assertions.

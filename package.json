@@ -1,7 +1,7 @@
 {
   "name": "homebridge-airfryer-thermostat",
   "displayName": "Air Fryer Thermostats",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Shows each basket of a Xiaomi double-stack air fryer as a HomeKit thermostat, with a settable target temperature.",
   "main": "index.js",
   "license": "MIT",

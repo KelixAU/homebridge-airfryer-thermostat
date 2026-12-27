@@ -36,11 +36,11 @@ Create an empty repository called `homebridge-airfryer-thermostat` on GitHub fir
 
 ```
 cd ~/Downloads
-unzip -o homebridge-airfryer-thermostat-0.1.4.zip -d airfryer
+unzip -o homebridge-airfryer-thermostat-0.1.5.zip -d airfryer
 cd airfryer/homebridge-airfryer-thermostat
 git init
 git add -A
-git commit -m "Air fryer thermostats 0.1.4"
+git commit -m "Air fryer thermostats 0.1.5"
 git branch -M main
 git remote add origin https://github.com/KelixAU/homebridge-airfryer-thermostat.git
 git push -u origin main

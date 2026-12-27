@@ -128,7 +128,11 @@ class MockFryer {
     }
 
     if (request.method === 'action') {
-      const param = request.params[0] || {};
+      // The device rejects an array here with -32602, exactly like the real one.
+      if (Array.isArray(request.params) || !request.params || typeof request.params !== 'object') {
+        return { error: { code: -32602, message: 'Invalid param.' } };
+      }
+      const param = request.params;
       this.actions.push(param);
       if (param.siid === 6 || param.siid === 7) {
         const top = param.siid === 6;
